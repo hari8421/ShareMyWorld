@@ -13,10 +13,9 @@ export default function Home() {
   const { login, register, user, loading: authLoading } = useAuth();
   const router = useRouter();
 
-  // Redirect if already logged in
   if (authLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
+      <div className="min-h-screen flex items-center justify-center animated-bg">
         <div className="animate-spin rounded-full h-12 w-12 border-4 border-indigo-500 border-t-transparent"></div>
       </div>
     );
@@ -51,28 +50,35 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 p-4">
-      <div className="w-full max-w-md">
+    <div className="min-h-screen flex items-center justify-center animated-bg relative overflow-hidden p-4">
+      {/* Decorative background elements */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute -top-40 -right-40 w-80 h-80 bg-indigo-600/20 rounded-full blur-3xl animate-float"></div>
+        <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-purple-600/20 rounded-full blur-3xl animate-float" style={{ animationDelay: '3s' }}></div>
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl"></div>
+      </div>
+
+      <div className="w-full max-w-md relative z-10">
         {/* Logo and Header */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl mb-4 shadow-lg shadow-indigo-500/30">
-            <span className="text-4xl">🏠</span>
+        <div className="text-center mb-8 animate-fade-in">
+          <div className="inline-flex items-center justify-center w-24 h-24 bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 rounded-3xl mb-6 shadow-2xl shadow-indigo-500/30 animate-float">
+            <span className="text-5xl">🏠</span>
           </div>
-          <h1 className="text-4xl font-bold bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">
+          <h1 className="text-5xl font-bold gradient-text mb-2">
             FamConnect
           </h1>
-          <p className="text-gray-400 mt-2">Private Family Communication Hub</p>
+          <p className="text-gray-400 text-lg">Private Family Communication Hub</p>
         </div>
 
         {/* Auth Card */}
-        <div className="bg-gray-800/50 backdrop-blur-xl rounded-2xl shadow-2xl border border-gray-700/50 p-8">
+        <div className="glass-strong rounded-3xl p-8 shadow-2xl card-hover animate-fade-in" style={{ animationDelay: '0.2s' }}>
           {/* Mode Toggle */}
-          <div className="flex mb-6 bg-gray-700/50 rounded-xl p-1">
+          <div className="flex mb-6 glass rounded-xl p-1">
             <button
               onClick={() => { setMode('login'); setError(''); }}
-              className={`flex-1 py-3 px-4 rounded-lg font-medium transition-all duration-200 ${
+              className={`flex-1 py-3 px-4 rounded-lg font-medium transition-all duration-300 ${
                 mode === 'login'
-                  ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/30'
+                  ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg shadow-indigo-500/30'
                   : 'text-gray-400 hover:text-white'
               }`}
             >
@@ -80,9 +86,9 @@ export default function Home() {
             </button>
             <button
               onClick={() => { setMode('register'); setError(''); }}
-              className={`flex-1 py-3 px-4 rounded-lg font-medium transition-all duration-200 ${
+              className={`flex-1 py-3 px-4 rounded-lg font-medium transition-all duration-300 ${
                 mode === 'register'
-                  ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/30'
+                  ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg shadow-indigo-500/30'
                   : 'text-gray-400 hover:text-white'
               }`}
             >
@@ -91,9 +97,9 @@ export default function Home() {
           </div>
 
           {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-5">
             {mode === 'register' && (
-              <div>
+              <div className="animate-fade-in">
                 <label className="block text-sm font-medium text-gray-300 mb-2">
                   Your Name
                 </label>
@@ -101,7 +107,7 @@ export default function Home() {
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-4 py-3 bg-gray-700/50 border border-gray-600 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 glass rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
                   placeholder="Enter your name"
                 />
               </div>
@@ -115,7 +121,7 @@ export default function Home() {
                 type="password"
                 value={pin}
                 onChange={(e) => setPin(e.target.value)}
-                className="w-full px-4 py-3 bg-gray-700/50 border border-gray-600 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all text-center text-2xl tracking-[0.5em]"
+                className="w-full px-4 py-3 glass rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all text-center text-2xl tracking-[0.5em]"
                 placeholder="••••"
                 maxLength={8}
                 required
@@ -126,7 +132,7 @@ export default function Home() {
             </div>
 
             {error && (
-              <div className="bg-red-500/10 border border-red-500/50 rounded-xl p-3 text-red-400 text-sm">
+              <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-3 text-red-400 text-sm animate-fade-in">
                 {error}
               </div>
             )}
@@ -134,7 +140,7 @@ export default function Home() {
             <button
               type="submit"
               disabled={loading || pin.length < 4}
-              className="w-full py-3 px-4 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-medium rounded-xl hover:from-indigo-500 hover:to-purple-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg shadow-indigo-500/30"
+              className="w-full py-3 px-4 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-white font-medium rounded-xl hover:from-indigo-500 hover:via-purple-500 hover:to-pink-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-transparent disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300 shadow-lg shadow-indigo-500/30 hover:shadow-xl hover:shadow-indigo-500/40"
             >
               {loading ? (
                 <span className="flex items-center justify-center">
@@ -151,30 +157,30 @@ export default function Home() {
           </form>
 
           {/* Features */}
-          <div className="mt-8 pt-6 border-t border-gray-700/50">
-            <p className="text-center text-xs text-gray-500 mb-4">Available Features</p>
+          <div className="mt-8 pt-6 border-t border-white/10">
+            <p className="text-center text-xs text-gray-500 mb-4 uppercase tracking-wider">Available Features</p>
             <div className="grid grid-cols-4 gap-4 text-center">
-              <div className="flex flex-col items-center">
-                <div className="w-10 h-10 bg-indigo-500/20 rounded-xl flex items-center justify-center mb-2">
-                  <span className="text-xl">💬</span>
+              <div className="flex flex-col items-center group">
+                <div className="w-12 h-12 glass rounded-xl flex items-center justify-center mb-2 group-hover:glow-indigo transition-all duration-300">
+                  <span className="text-2xl">💬</span>
                 </div>
                 <span className="text-xs text-gray-400">Chat</span>
               </div>
-              <div className="flex flex-col items-center">
-                <div className="w-10 h-10 bg-green-500/20 rounded-xl flex items-center justify-center mb-2">
-                  <span className="text-xl">📞</span>
+              <div className="flex flex-col items-center group">
+                <div className="w-12 h-12 glass rounded-xl flex items-center justify-center mb-2 group-hover:glow-green transition-all duration-300">
+                  <span className="text-2xl">📞</span>
                 </div>
                 <span className="text-xs text-gray-400">Voice</span>
               </div>
-              <div className="flex flex-col items-center">
-                <div className="w-10 h-10 bg-purple-500/20 rounded-xl flex items-center justify-center mb-2">
-                  <span className="text-xl">📹</span>
+              <div className="flex flex-col items-center group">
+                <div className="w-12 h-12 glass rounded-xl flex items-center justify-center mb-2 group-hover:glow-purple transition-all duration-300">
+                  <span className="text-2xl">📹</span>
                 </div>
                 <span className="text-xs text-gray-400">Video</span>
               </div>
-              <div className="flex flex-col items-center">
-                <div className="w-10 h-10 bg-amber-500/20 rounded-xl flex items-center justify-center mb-2">
-                  <span className="text-xl">🖥️</span>
+              <div className="flex flex-col items-center group">
+                <div className="w-12 h-12 glass rounded-xl flex items-center justify-center mb-2 group-hover:glow-indigo transition-all duration-300">
+                  <span className="text-2xl">🖥️</span>
                 </div>
                 <span className="text-xs text-gray-400">Screen</span>
               </div>

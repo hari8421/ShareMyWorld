@@ -215,9 +215,9 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="h-screen flex bg-gray-900">
+    <div className="h-screen flex animated-bg">
       {/* Sidebar */}
-      <div className="w-80 bg-gray-800/50 border-r border-gray-700/50 flex flex-col">
+      <div className="w-80 glass border-r border-white/10 flex flex-col">
         {/* Header */}
         <div className="p-4 border-b border-gray-700/50">
           <div className="flex items-center justify-between">
@@ -348,12 +348,32 @@ export default function ChatPage() {
           onEnd={handleEndCall}
           localStream={webrtc.localStream}
           remoteStream={webrtc.remoteStream}
+          screenStream={webrtc.screenStream}
           isCallActive={webrtc.isCallActive}
           callType={webrtc.callType}
+          isScreenSharing={webrtc.isScreenSharing}
+          isScreenControlEnabled={webrtc.isScreenControlEnabled}
+          isRemoteControlling={webrtc.isRemoteControlling}
+          remoteCursor={webrtc.remoteCursor}
+          annotations={webrtc.annotations}
+          isAnnotating={webrtc.isAnnotating}
+          annotationColor={webrtc.annotationColor}
           onToggleAudio={webrtc.toggleAudio}
           onToggleVideo={webrtc.toggleVideo}
           onShareScreen={webrtc.shareScreen}
           onStopScreenShare={webrtc.stopScreenShare}
+          onEnableScreenControl={webrtc.enableScreenControl}
+          onDisableScreenControl={webrtc.disableScreenControl}
+          onGrantRemoteControl={webrtc.grantRemoteControl}
+          onRevokeRemoteControl={webrtc.revokeRemoteControl}
+          onMouseMove={webrtc.sendMouseMove}
+          onMouseClick={webrtc.sendMouseClick}
+          onKeyPress={webrtc.sendKeyPress}
+          onStartAnnotation={webrtc.startAnnotation}
+          onStopAnnotation={webrtc.stopAnnotation}
+          onAddAnnotation={webrtc.addAnnotation}
+          onClearAnnotations={webrtc.clearAnnotations}
+          onSetAnnotationColor={webrtc.setAnnotationColor}
         />
       )}
     </div>
