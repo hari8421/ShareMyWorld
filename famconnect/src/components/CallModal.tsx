@@ -156,7 +156,7 @@ export function CallModal({
         {!isCallActive ? (
           // Incoming call
           <>
-            <div className="w-24 h-24 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-full flex items-center justify-center mx-auto mb-6">
+            <div className="w-24 h-24 bg-gradient-to-br from-green-500 to-emerald-600 rounded-full flex items-center justify-center mx-auto mb-6">
               <span className="text-4xl">
                 {isVideoCall ? '📹' : '📞'}
               </span>

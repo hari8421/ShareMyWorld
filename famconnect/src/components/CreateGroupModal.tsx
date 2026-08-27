@@ -53,7 +53,7 @@ export function CreateGroupModal({ contacts, onClose, onCreate }: CreateGroupMod
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full px-4 py-3 bg-gray-700/50 border border-gray-600 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+              className="w-full px-4 py-3 bg-gray-700/50 border border-gray-600 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
               placeholder="Family Chat"
               required
             />
@@ -67,7 +67,7 @@ export function CreateGroupModal({ contacts, onClose, onCreate }: CreateGroupMod
               type="text"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-4 py-3 bg-gray-700/50 border border-gray-600 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+              className="w-full px-4 py-3 bg-gray-700/50 border border-gray-600 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
               placeholder="For our family discussions"
             />
           </div>
@@ -89,7 +89,7 @@ export function CreateGroupModal({ contacts, onClose, onCreate }: CreateGroupMod
                     onClick={() => toggleMember(contact.contact_id)}
                     className={`w-full flex items-center gap-3 p-2 rounded-lg transition-colors ${
                       selectedMembers.includes(contact.contact_id)
-                        ? 'bg-indigo-600/30 border border-indigo-500'
+                        ? 'bg-green-600/30 border border-green-500'
                         : 'hover:bg-gray-600/30'
                     }`}
                   >
@@ -101,7 +101,7 @@ export function CreateGroupModal({ contacts, onClose, onCreate }: CreateGroupMod
                     </div>
                     <span className="text-white">{contact.name}</span>
                     {selectedMembers.includes(contact.contact_id) && (
-                      <svg className="w-5 h-5 text-indigo-400 ml-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <svg className="w-5 h-5 text-green-400 ml-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                       </svg>
                     )}
