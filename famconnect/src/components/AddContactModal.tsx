@@ -59,7 +59,7 @@ export function AddContactModal({ onClose, onAdd }: AddContactModalProps) {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full px-4 py-3 bg-gray-700/50 border border-gray-600 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
+            className="w-full px-4 py-3 bg-gray-700/50 border border-gray-600 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             placeholder="Search users..."
           />
         </div>
@@ -67,7 +67,7 @@ export function AddContactModal({ onClose, onAdd }: AddContactModalProps) {
         <div className="max-h-96 overflow-y-auto space-y-2">
           {loading ? (
             <div className="text-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-2 border-green-500 border-t-transparent mx-auto"></div>
+              <div className="animate-spin rounded-full h-8 w-8 border-2 border-blue-500 border-t-transparent mx-auto"></div>
               <p className="text-gray-400 mt-2">Loading users...</p>
             </div>
           ) : filteredUsers.length === 0 ? (
@@ -94,7 +94,7 @@ export function AddContactModal({ onClose, onAdd }: AddContactModalProps) {
                     {user.name.charAt(0).toUpperCase()}
                   </div>
                   <div className={`absolute -bottom-1 -right-1 w-3 h-3 rounded-full border-2 border-gray-800 ${
-                    user.is_online ? 'bg-green-500' : 'bg-gray-500'
+                    user.is_online ? 'bg-blue-500' : 'bg-gray-500'
                   }`} />
                 </div>
                 <div className="flex-1">
@@ -105,7 +105,7 @@ export function AddContactModal({ onClose, onAdd }: AddContactModalProps) {
                 </div>
                 <button
                   onClick={() => onAdd(user.id)}
-                  className="px-4 py-2 bg-green-600 hover:bg-green-500 text-white text-sm rounded-lg transition-colors"
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm rounded-lg transition-colors"
                 >
                   Add
                 </button>

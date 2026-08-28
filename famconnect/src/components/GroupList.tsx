@@ -15,7 +15,7 @@ export function GroupList({ groups, selectedId, onSelect, onCreate }: GroupListP
       <div className="p-3">
         <button
           onClick={onCreate}
-          className="w-full flex items-center justify-center gap-2 py-2 px-4 bg-green-600/20 text-green-400 rounded-xl hover:bg-green-600/30 transition-colors"
+          className="w-full flex items-center justify-center gap-2 py-2 px-4 bg-blue-600/20 text-blue-400 rounded-xl hover:bg-blue-600/30 transition-colors"
         >
           <span>+</span>
           <span>Create Group</span>

@@ -16,7 +16,7 @@ export function ContactList({ contacts, selectedId, onSelect, onAdd, onlineUsers
       <div className="p-3">
         <button
           onClick={onAdd}
-          className="w-full flex items-center justify-center gap-2 py-2 px-4 bg-green-600/20 text-green-400 rounded-xl hover:bg-green-600/30 transition-colors"
+          className="w-full flex items-center justify-center gap-2 py-2 px-4 bg-blue-600/20 text-blue-400 rounded-xl hover:bg-blue-600/30 transition-colors"
         >
           <span>+</span>
           <span>Add Contact</span>
@@ -49,7 +49,7 @@ export function ContactList({ contacts, selectedId, onSelect, onAdd, onlineUsers
                     {contact.name.charAt(0).toUpperCase()}
                   </div>
                   <div className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-gray-800 ${
-                    isOnline ? 'bg-green-500' : 'bg-gray-500'
+                    isOnline ? 'bg-blue-500' : 'bg-gray-500'
                   }`} />
                 </div>
                 <div className="flex-1 text-left">

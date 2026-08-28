@@ -209,7 +209,7 @@ export default function ChatPage() {
   if (authLoading || !user) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-900">
-        <div className="animate-spin rounded-full h-12 w-12 border-4 border-green-500 border-t-transparent"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-4 border-blue-500 border-t-transparent"></div>
       </div>
     );
   }
@@ -251,7 +251,7 @@ export default function ChatPage() {
             onClick={() => setActiveView('contacts')}
             className={`flex-1 py-3 px-4 text-sm font-medium transition-colors ${
               activeView === 'contacts'
-                ? 'text-green-400 border-b-2 border-green-400'
+                ? 'text-blue-400 border-b-2 border-blue-400'
                 : 'text-gray-400 hover:text-white'
             }`}
           >
@@ -261,7 +261,7 @@ export default function ChatPage() {
             onClick={() => setActiveView('groups')}
             className={`flex-1 py-3 px-4 text-sm font-medium transition-colors ${
               activeView === 'groups'
-                ? 'text-green-400 border-b-2 border-green-400'
+                ? 'text-blue-400 border-b-2 border-blue-400'
                 : 'text-gray-400 hover:text-white'
             }`}
           >
@@ -271,7 +271,7 @@ export default function ChatPage() {
             onClick={() => setActiveView('calls')}
             className={`flex-1 py-3 px-4 text-sm font-medium transition-colors ${
               activeView === 'calls'
-                ? 'text-green-400 border-b-2 border-green-400'
+                ? 'text-blue-400 border-b-2 border-blue-400'
                 : 'text-gray-400 hover:text-white'
             }`}
           >
@@ -390,7 +390,7 @@ function CallList({ calls }: { calls: Call[] }) {
           <div key={call.id} className="bg-gray-700/30 rounded-xl p-3">
             <div className="flex items-center gap-3">
               <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                call.type === 'video' ? 'bg-purple-500/20' : 'bg-green-500/20'
+                call.type === 'video' ? 'bg-purple-500/20' : 'bg-blue-500/20'
               }`}>
                 <span>{call.type === 'video' ? '📹' : '📞'}</span>
               </div>

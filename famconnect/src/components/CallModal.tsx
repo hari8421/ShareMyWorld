@@ -156,7 +156,7 @@ export function CallModal({
         {!isCallActive ? (
           // Incoming call
           <>
-            <div className="w-24 h-24 bg-gradient-to-br from-green-500 to-emerald-600 rounded-full flex items-center justify-center mx-auto mb-6">
+            <div className="w-24 h-24 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center mx-auto mb-6">
               <span className="text-4xl">
                 {isVideoCall ? '📹' : '📞'}
               </span>
@@ -179,7 +179,7 @@ export function CallModal({
               </button>
               <button
                 onClick={onAccept}
-                className="w-16 h-16 bg-green-500 hover:bg-green-600 rounded-full flex items-center justify-center transition-colors"
+                className="w-16 h-16 bg-blue-500 hover:bg-blue-600 rounded-full flex items-center justify-center transition-colors"
               >
                 <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
@@ -274,7 +274,7 @@ export function CallModal({
                     ) : (
                       <button
                         onClick={onEnableScreenControl}
-                        className="p-2 text-green-400 hover:bg-green-500/20 rounded-lg transition-colors"
+                        className="p-2 text-blue-400 hover:bg-blue-500/20 rounded-lg transition-colors"
                         title="Enable Remote Control"
                       >
                         🔓
@@ -292,7 +292,7 @@ export function CallModal({
                           onClick={isScreenControlEnabled ? onDisableScreenControl : onEnableScreenControl}
                           className={`w-full text-left px-3 py-2 rounded-lg text-sm ${
                             isScreenControlEnabled
-                              ? 'bg-green-500/20 text-green-400'
+                              ? 'bg-blue-500/20 text-blue-400'
                               : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
                           }`}
                         >
@@ -388,7 +388,7 @@ export function CallModal({
                   ) : (
                     // Voice call
                     <div className="py-8">
-                      <div className="w-32 h-32 bg-gradient-to-br from-green-500 to-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4 animate-pulse">
+                      <div className="w-32 h-32 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center mx-auto mb-4 animate-pulse">
                         <span className="text-6xl">📞</span>
                       </div>
                       <p className="text-white text-xl font-semibold">Call in Progress</p>
@@ -452,7 +452,7 @@ export function CallModal({
                   onClick={isScreenControlEnabled ? onDisableScreenControl : onEnableScreenControl}
                   className={`w-12 h-12 rounded-full flex items-center justify-center transition-colors ${
                     isScreenControlEnabled
-                      ? 'bg-green-500 hover:bg-green-600'
+                      ? 'bg-blue-500 hover:bg-blue-600'
                       : 'bg-gray-700 hover:bg-gray-600'
                   }`}
                   title={isScreenControlEnabled ? 'Disable Remote Control' : 'Enable Remote Control'}
@@ -492,7 +492,7 @@ export function CallModal({
             {(isScreenControlEnabled || isRemoteControlling) && (
               <div className="mt-4 flex justify-center gap-3">
                 {isScreenControlEnabled && (
-                  <span className="px-3 py-1 bg-green-500/20 text-green-400 rounded-full text-xs">
+                  <span className="px-3 py-1 bg-blue-500/20 text-blue-400 rounded-full text-xs">
                     🔓 Remote Control Enabled
                   </span>
                 )}
