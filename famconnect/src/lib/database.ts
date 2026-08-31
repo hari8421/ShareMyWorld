@@ -90,11 +90,32 @@ function getDb(): Database.Database {
     FOREIGN KEY (group_id) REFERENCES groups(id)
   );
 
+  CREATE TABLE IF NOT EXISTS message_reads (
+    id TEXT PRIMARY KEY,
+    message_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    read_at TEXT DEFAULT (datetime('now')),
+    FOREIGN KEY (message_id) REFERENCES messages(id),
+    FOREIGN KEY (user_id) REFERENCES users(id),
+    UNIQUE(message_id, user_id)
+  );
+
   CREATE INDEX IF NOT EXISTS idx_messages_sender ON messages(sender_id);
   CREATE INDEX IF NOT EXISTS idx_messages_receiver ON messages(receiver_id);
   CREATE INDEX IF NOT EXISTS idx_messages_group ON messages(group_id);
   CREATE INDEX IF NOT EXISTS idx_contacts_user ON contacts(user_id);
   CREATE INDEX IF NOT EXISTS idx_group_members_group ON group_members(group_id);
+  CREATE INDEX IF NOT EXISTS idx_message_reads_message ON message_reads(message_id);
+
+  CREATE TABLE IF NOT EXISTS public_keys (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL UNIQUE,
+    public_key TEXT NOT NULL,
+    key_fingerprint TEXT,
+    created_at TEXT DEFAULT (datetime('now')),
+    updated_at TEXT DEFAULT (datetime('now')),
+    FOREIGN KEY (user_id) REFERENCES users(id)
+  );
 `);
 
   return _db;
@@ -157,7 +178,7 @@ export const dbHelpers = {
   },
 
   getMessages: (userId: string, contactId: string, limit: number = 50) => {
-    return db.prepare(`
+    const messages = db.prepare(`
       SELECT m.*, u.name as sender_name, u.avatar_color as sender_avatar
       FROM messages m
       JOIN users u ON m.sender_id = u.id
@@ -166,6 +187,16 @@ export const dbHelpers = {
       ORDER BY m.created_at DESC
       LIMIT ?
     `).all(userId, contactId, contactId, userId, limit) as any[];
+
+    // Add read status for each message
+    return messages.map((msg) => {
+      if (msg.sender_id === userId) {
+        // Check if the receiver read our message
+        const read = db.prepare('SELECT 1 FROM message_reads WHERE message_id = ? AND user_id = ?').get(msg.id, contactId);
+        return { ...msg, delivery_status: read ? 'read' : 'delivered' };
+      }
+      return msg;
+    });
   },
 
   getGroupMessages: (groupId: string, limit: number = 50) => {
@@ -241,6 +272,70 @@ export const dbHelpers = {
       ORDER BY c.started_at DESC
       LIMIT ?
     `).all(userId, userId, limit) as any[];
+  },
+
+  // Read receipt operations
+  markMessageAsRead: (messageId: string, userId: string) => {
+    db.prepare('INSERT OR IGNORE INTO message_reads (id, message_id, user_id) VALUES (?, ?, ?)').run(uuidv4(), messageId, userId);
+  },
+
+  markMessagesAsRead: (messageIds: string[], userId: string) => {
+    const stmt = db.prepare('INSERT OR IGNORE INTO message_reads (id, message_id, user_id) VALUES (?, ?, ?)');
+    const insertMany = db.transaction((ids: string[]) => {
+      for (const id of ids) {
+        stmt.run(uuidv4(), id, userId);
+      }
+    });
+    insertMany(messageIds);
+  },
+
+  getMessageReadStatus: (messageIds: string[]) => {
+    if (messageIds.length === 0) return [];
+    const placeholders = messageIds.map(() => '?').join(',');
+    return db.prepare(`
+      SELECT message_id, user_id, read_at
+      FROM message_reads
+      WHERE message_id IN (${placeholders})
+    `).all(...messageIds) as any[];
+  },
+
+  getUnreadCount: (senderId: string, receiverId: string) => {
+    return db.prepare(`
+      SELECT COUNT(*) as count
+      FROM messages m
+      LEFT JOIN message_reads mr ON m.id = mr.message_id AND mr.user_id = ?
+      WHERE m.sender_id = ? AND m.receiver_id = ? AND mr.id IS NULL
+    `).get(receiverId, senderId, receiverId) as any;
+  },
+
+  getUnreadGroupCount: (senderId: string, groupId: string) => {
+    return db.prepare(`
+      SELECT COUNT(*) as count
+      FROM messages m
+      LEFT JOIN message_reads mr ON m.id = mr.message_id AND mr.user_id = ?
+      WHERE m.sender_id = ? AND m.group_id = ? AND mr.id IS NULL
+    `).get(senderId, senderId, groupId) as any;
+  },
+
+  // Public key operations (E2E encryption)
+  storePublicKey: (userId: string, publicKey: string, fingerprint?: string) => {
+    db.prepare(`
+      INSERT INTO public_keys (id, user_id, public_key, key_fingerprint, updated_at)
+      VALUES (?, ?, ?, ?, datetime('now'))
+      ON CONFLICT(user_id) DO UPDATE SET public_key = ?, key_fingerprint = ?, updated_at = datetime('now')
+    `).run(uuidv4(), userId, publicKey, fingerprint || null, publicKey, fingerprint || null);
+  },
+
+  getPublicKey: (userId: string) => {
+    return db.prepare('SELECT * FROM public_keys WHERE user_id = ?').get(userId) as any;
+  },
+
+  getPublicKeysForUsers: (userIds: string[]) => {
+    if (userIds.length === 0) return [];
+    const placeholders = userIds.map(() => '?').join(',');
+    return db.prepare(`
+      SELECT * FROM public_keys WHERE user_id IN (${placeholders})
+    `).all(...userIds) as any[];
   }
 };
 

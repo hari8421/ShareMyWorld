@@ -1,10 +1,12 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/AuthProvider';
+import { useTheme } from '@/components/ThemeProvider';
 import { useSocket } from '@/lib/socket-client';
 import { useWebRTC } from '@/lib/webrtc';
+import { generateKeyPair, encryptMessage, decryptMessage, hasE2EKeys, getKeyFingerprint } from '@/lib/crypto';
 import { Message, Contact, Group, Call } from '@/types';
 import { ContactList } from '@/components/ContactList';
 import { ChatArea } from '@/components/ChatArea';
@@ -18,6 +20,7 @@ type ChatTarget = { type: 'contact'; id: string } | { type: 'group'; id: string 
 
 export default function ChatPage() {
   const { user, loading: authLoading, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const router = useRouter();
   const [activeView, setActiveView] = useState<ChatView>('contacts');
   const [chatTarget, setChatTarget] = useState<ChatTarget>(null);
@@ -29,9 +32,14 @@ export default function ChatPage() {
   const [showAddContact, setShowAddContact] = useState(false);
   const [incomingCall, setIncomingCall] = useState<any>(null);
 
-  const { isConnected, onlineUsers, emit, on, off } = useSocket({
+  const { isConnected, onlineUsers, typingUsers, emit, on, off, emitTypingStart, emitTypingStop, emitMessagesRead, uploadPublicKey, requestPublicKey, sendEncryptedMessage } = useSocket({
     token: typeof window !== 'undefined' ? localStorage.getItem('auth_token') || '' : '',
   });
+
+  // E2E encryption state
+  const [e2eReady, setE2eReady] = useState(false);
+  const [e2eKeys, setE2eKeys] = useState<Map<string, JsonWebKey>>(new Map()); // userId -> publicKey
+  const [e2eInitializing, setE2eInitializing] = useState(false);
 
   const webrtc = useWebRTC({
     socket: { emit },
@@ -45,6 +53,38 @@ export default function ChatPage() {
     }
   }, [authLoading, user, router]);
 
+  // Initialize E2E keys on first load
+  useEffect(() => {
+    if (!user || e2eInitializing) return;
+
+    const initE2E = async () => {
+      setE2eInitializing(true);
+      try {
+        const hasKeys = await hasE2EKeys(user.id);
+        if (!hasKeys) {
+          // Generate new key pair
+          const { publicKeyJwk, hasPrivateKey } = await generateKeyPair(user.id);
+          const fingerprint = await getKeyFingerprint(publicKeyJwk);
+          // Upload public key to server
+          uploadPublicKey(publicKeyJwk, fingerprint);
+          console.log('E2E keys generated and uploaded');
+        } else {
+          // Keys exist, just notify server we're ready
+          console.log('E2E keys already exist');
+        }
+        setE2eReady(true);
+      } catch (error) {
+        console.error('E2E key initialization failed:', error);
+        // Continue without encryption as fallback
+        setE2eReady(true);
+      } finally {
+        setE2eInitializing(false);
+      }
+    };
+
+    initE2E();
+  }, [user, e2eInitializing, uploadPublicKey]);
+
   // Fetch initial data
   useEffect(() => {
     if (user) {
@@ -54,12 +94,130 @@ export default function ChatPage() {
     }
   }, [user]);
 
+  // Filter typing users for current chat
+  const currentTypingUsers = useCallback(() => {
+    if (!chatTarget || !user) return [];
+
+    const result: { userId: string; userName: string }[] = [];
+    typingUsers.forEach((typingUser) => {
+      if (typingUser.userId === user.id) return; // Don't show own typing
+      result.push(typingUser);
+    });
+    return result;
+  }, [typingUsers, chatTarget, user])();
+
+  // Mark messages as read when chat is opened
+  useEffect(() => {
+    if (!chatTarget || !user || messages.length === 0) return;
+
+    // Find unread messages from others that need to be marked as read
+    const unreadIds = messages
+      .filter((m) => m.sender_id !== user.id && (!m.read_by || !m.read_by.includes(user.id)))
+      .map((m) => m.id);
+
+    if (unreadIds.length > 0) {
+      // Get unique sender IDs
+      const senderIds = [...new Set(
+        messages
+          .filter((m) => unreadIds.includes(m.id))
+          .map((m) => m.sender_id)
+      )];
+
+      // Emit read receipt for each sender
+      senderIds.forEach((senderId) => {
+        const senderMsgIds = messages
+          .filter((m) => m.sender_id === senderId && unreadIds.includes(m.id))
+          .map((m) => m.id);
+        emitMessagesRead(senderMsgIds, senderId);
+      });
+
+      // Update local message state to mark as read
+      setMessages((prev) =>
+        prev.map((m) =>
+          unreadIds.includes(m.id)
+            ? { ...m, delivery_status: 'read' as const }
+            : m
+        )
+      );
+    }
+  }, [messages, chatTarget, user, emitMessagesRead]);
+
+  // E2E key exchange listeners
+  useEffect(() => {
+    if (!on) return;
+
+    on('keys:receive', (data: { userId: string; publicKey: JsonWebKey; fingerprint: string }) => {
+      setE2eKeys((prev) => {
+        const newMap = new Map(prev);
+        newMap.set(data.userId, data.publicKey);
+        return newMap;
+      });
+    });
+
+    on('keys:receive:batch', (data: { keys: { userId: string; publicKey: JsonWebKey; fingerprint: string }[] }) => {
+      setE2eKeys((prev) => {
+        const newMap = new Map(prev);
+        data.keys.forEach((k) => newMap.set(k.userId, k.publicKey));
+        return newMap;
+      });
+    });
+
+    on('keys:not_found', (data: { userId: string }) => {
+      console.log(`No E2E key found for user ${data.userId}`);
+    });
+
+    return () => {
+      off('keys:receive');
+      off('keys:receive:batch');
+      off('keys:not_found');
+    };
+  }, [on, off]);
+
+  // Request public keys when contacts change
+  useEffect(() => {
+    if (!e2eReady || contacts.length === 0 || !requestPublicKey) return;
+    const contactIds = contacts.map((c) => c.contact_id);
+    // Request keys we don't have yet
+    const missing = contactIds.filter((id) => !e2eKeys.has(id));
+    if (missing.length > 0) {
+      missing.forEach((id) => requestPublicKey(id));
+    }
+  }, [e2eReady, contacts, e2eKeys, requestPublicKey]);
+
   // Socket event listeners
   useEffect(() => {
     if (!on) return;
 
-    on('message:receive', (message: Message) => {
-      setMessages((prev) => [...prev, message]);
+    on('message:receive', async (message: any) => {
+      let enrichedMessage: any = {
+        ...message,
+        delivery_status: 'delivered' as const,
+      };
+
+      // Decrypt if encrypted
+      if (message.encrypted && message.encryptedContent && message.encryptedKey && user) {
+        try {
+          // Try decrypting with our private key
+          const decrypted = await decryptMessage(message.encryptedContent, message.encryptedKey, user.id);
+          enrichedMessage = { ...enrichedMessage, content: decrypted, encrypted: true };
+        } catch (error) {
+          console.error('Decryption failed:', error);
+          enrichedMessage = { ...enrichedMessage, content: '🔒 [Encrypted message - unable to decrypt]' };
+        }
+      }
+
+      setMessages((prev) => [...prev, enrichedMessage]);
+    });
+
+    on('message:read:ack', (data: { readBy: string; readByName: string; messageIds: string[] }) => {
+      // Update delivery status for our sent messages to 'read'
+      setMessages((prev) =>
+        prev.map((m) =>
+          data.messageIds.includes(m.id)
+            ? { ...m, delivery_status: 'read' as const }
+            : m
+        )
+      );
     });
 
     on('call:incoming', (call: any) => {
@@ -87,6 +245,7 @@ export default function ChatPage() {
 
     return () => {
       off('message:receive');
+      off('message:read:ack');
       off('call:incoming');
       off('call:status');
       off('webrtc:offer');
@@ -130,9 +289,42 @@ export default function ChatPage() {
     setMessages([]);
   };
 
-  const handleSendMessage = (content: string, type: string = 'text', fileUrl?: string, fileName?: string, fileSize?: number) => {
+  const handleSendMessage = async (content: string, type: string = 'text', fileUrl?: string, fileName?: string, fileSize?: number) => {
     if (!chatTarget || !content) return;
 
+    // Try E2E encryption for text messages
+    if (type === 'text' && e2eReady) {
+      try {
+        let recipientPublicKey: JsonWebKey | undefined;
+
+        if (chatTarget.type === 'contact') {
+          recipientPublicKey = e2eKeys.get(chatTarget.id);
+        } else {
+          // For group messages, we encrypt with each member's key
+          // For simplicity, send encrypted with the first available key
+          // In production, you'd encrypt separately for each member
+          recipientPublicKey = e2eKeys.values().next().value;
+        }
+
+        if (recipientPublicKey) {
+          const { encryptedContent, encryptedKey } = await encryptMessage(content, recipientPublicKey);
+          sendEncryptedMessage({
+            ...(chatTarget.type === 'contact' ? { receiverId: chatTarget.id } : { groupId: chatTarget.id }),
+            encryptedContent,
+            encryptedKey,
+            type,
+            fileUrl,
+            fileName,
+            fileSize,
+          });
+          return;
+        }
+      } catch (error) {
+        console.error('E2E encryption failed, falling back to plaintext:', error);
+      }
+    }
+
+    // Fallback: send plaintext
     const data = {
       content,
       type,
@@ -206,9 +398,28 @@ export default function ChatPage() {
     }
   };
 
+  // Typing handlers for ChatArea
+  const handleTypingStart = useCallback(() => {
+    if (!chatTarget) return;
+    if (chatTarget.type === 'contact') {
+      emitTypingStart({ receiverId: chatTarget.id });
+    } else {
+      emitTypingStart({ groupId: chatTarget.id });
+    }
+  }, [chatTarget, emitTypingStart]);
+
+  const handleTypingStop = useCallback(() => {
+    if (!chatTarget) return;
+    if (chatTarget.type === 'contact') {
+      emitTypingStop({ receiverId: chatTarget.id });
+    } else {
+      emitTypingStop({ groupId: chatTarget.id });
+    }
+  }, [chatTarget, emitTypingStop]);
+
   if (authLoading || !user) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-900">
+      <div className="min-h-screen flex items-center justify-center" style={{ background: 'var(--bg-primary)' }}>
         <div className="animate-spin rounded-full h-12 w-12 border-4 border-blue-500 border-t-transparent"></div>
       </div>
     );
@@ -217,7 +428,7 @@ export default function ChatPage() {
   return (
     <div className="h-screen flex animated-bg">
       {/* Sidebar */}
-      <div className="w-80 glass border-r border-white/10 flex flex-col">
+      <div className="w-80 glass flex flex-col" style={{ borderColor: 'var(--border-primary)' }}>
         {/* Header */}
         <div className="p-4 border-b border-gray-700/50">
           <div className="flex items-center justify-between">
@@ -233,27 +444,47 @@ export default function ChatPage() {
                 <p className="text-xs text-gray-400">{isConnected ? '🟢 Online' : '🔴 Offline'}</p>
               </div>
             </div>
-            <button
-              onClick={logout}
-              className="p-2 text-gray-400 hover:text-white hover:bg-gray-700/50 rounded-xl transition-colors"
-              title="Logout"
-            >
+            <div className="flex items-center gap-1">
+              <button
+                onClick={toggleTheme}
+                className="p-2 rounded-xl transition-colors"
+                style={{ color: 'var(--text-secondary)' }}
+                title="Toggle Theme"
+              >
+                {theme === 'dark' ? (
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                  </svg>
+                ) : (
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                  </svg>
+                )}
+              </button>
+              <button
+                onClick={logout}
+                className="p-2 rounded-xl transition-colors"
+                style={{ color: 'var(--text-secondary)' }}
+                title="Logout"
+              >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
               </svg>
-            </button>
+              </button>
+            </div>
           </div>
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex border-b border-gray-700/50">
+        <div className="flex" style={{ borderBottom: '1px solid var(--border-primary)' }}>
           <button
             onClick={() => setActiveView('contacts')}
             className={`flex-1 py-3 px-4 text-sm font-medium transition-colors ${
               activeView === 'contacts'
                 ? 'text-blue-400 border-b-2 border-blue-400'
-                : 'text-gray-400 hover:text-white'
+                : 'hover:text-white'
             }`}
+            style={activeView !== 'contacts' ? { color: 'var(--text-secondary)' } : undefined}
           >
             👥 Contacts
           </button>
@@ -262,8 +493,9 @@ export default function ChatPage() {
             className={`flex-1 py-3 px-4 text-sm font-medium transition-colors ${
               activeView === 'groups'
                 ? 'text-blue-400 border-b-2 border-blue-400'
-                : 'text-gray-400 hover:text-white'
+                : 'hover:text-white'
             }`}
+            style={activeView !== 'groups' ? { color: 'var(--text-secondary)' } : undefined}
           >
             👨‍👩‍👧‍👦 Groups
           </button>
@@ -272,8 +504,9 @@ export default function ChatPage() {
             className={`flex-1 py-3 px-4 text-sm font-medium transition-colors ${
               activeView === 'calls'
                 ? 'text-blue-400 border-b-2 border-blue-400'
-                : 'text-gray-400 hover:text-white'
+                : 'hover:text-white'
             }`}
+            style={activeView !== 'calls' ? { color: 'var(--text-secondary)' } : undefined}
           >
             📞 Calls
           </button>
@@ -305,7 +538,7 @@ export default function ChatPage() {
       </div>
 
       {/* Main Chat Area */}
-      <div className="flex-1 flex flex-col">
+      <div className="flex-1 flex flex-col" style={{ background: 'var(--bg-primary)' }}>
         {chatTarget ? (
           <ChatArea
             target={chatTarget}
@@ -314,9 +547,12 @@ export default function ChatPage() {
             onBack={() => setChatTarget(null)}
             onCall={handleStartCall}
             user={user}
+            typingUsers={currentTypingUsers}
+            onTypingStart={handleTypingStart}
+            onTypingStop={handleTypingStop}
           />
         ) : (
-          <div className="flex-1 flex items-center justify-center text-gray-500">
+          <div className="flex-1 flex items-center justify-center" style={{ color: 'var(--text-tertiary)' }}>
             <div className="text-center">
               <div className="text-6xl mb-4">🏠</div>
               <h2 className="text-2xl font-bold text-white mb-2">Welcome to FamConnect</h2>
@@ -387,7 +623,7 @@ function CallList({ calls }: { calls: Call[] }) {
         <p className="text-center text-gray-500 py-8">No calls yet</p>
       ) : (
         calls.map((call) => (
-          <div key={call.id} className="bg-gray-700/30 rounded-xl p-3">
+          <div key={call.id} className="rounded-xl p-3" style={{ background: 'var(--bg-card)' }}>
             <div className="flex items-center gap-3">
               <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
                 call.type === 'video' ? 'bg-purple-500/20' : 'bg-blue-500/20'

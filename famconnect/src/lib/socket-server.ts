@@ -214,6 +214,110 @@ export function setupSocketServer(httpServer: HTTPServer) {
       }
     });
 
+    // Handle E2E key exchange
+    socket.on('keys:upload', (data) => {
+      const { publicKey, fingerprint } = data;
+      if (publicKey) {
+        dbHelpers.storePublicKey(userId, JSON.stringify(publicKey), fingerprint);
+        console.log(`E2E public key uploaded for user ${userId}`);
+      }
+    });
+
+    socket.on('keys:request', (data) => {
+      const { targetUserId } = data;
+      const keyRecord = dbHelpers.getPublicKey(targetUserId);
+      if (keyRecord) {
+        socket.emit('keys:receive', {
+          userId: targetUserId,
+          publicKey: JSON.parse(keyRecord.public_key),
+          fingerprint: keyRecord.key_fingerprint,
+        });
+      } else {
+        socket.emit('keys:not_found', { userId: targetUserId });
+      }
+    });
+
+    socket.on('keys:request:batch', (data) => {
+      const { userIds } = data;
+      if (userIds && Array.isArray(userIds)) {
+        const keys = dbHelpers.getPublicKeysForUsers(userIds);
+        const keyMap = keys.map((k: any) => ({
+          userId: k.user_id,
+          publicKey: JSON.parse(k.public_key),
+          fingerprint: k.key_fingerprint,
+        }));
+        socket.emit('keys:receive:batch', { keys: keyMap });
+      }
+    });
+
+    // Handle encrypted messages
+    socket.on('message:send:encrypted', (data) => {
+      // Store the encrypted content as-is (server cannot read it)
+      const message = dbHelpers.sendMessage(
+        userId,
+        data.receiverId || null,
+        data.groupId || null,
+        data.encryptedContent, // Already encrypted
+        data.type || 'text',
+        data.fileUrl,
+        data.fileName,
+        data.fileSize
+      );
+
+      // Tag message as encrypted
+      const taggedMessage = { ...message, encrypted: true, encryptedKey: data.encryptedKey };
+
+      // Send to receiver
+      if (data.receiverId) {
+        const receiverSocketId = onlineUsers.get(data.receiverId);
+        if (receiverSocketId) {
+          io.to(receiverSocketId).emit('message:receive', {
+            ...taggedMessage,
+            sender_name: socket.data.userName,
+          });
+        }
+      }
+
+      // Send to group members (each gets the same encrypted content)
+      if (data.groupId) {
+        const members = dbHelpers.getGroupMembers(data.groupId);
+        members.forEach((member) => {
+          if (member.user_id !== userId) {
+            const memberSocketId = onlineUsers.get(member.user_id);
+            if (memberSocketId) {
+              io.to(memberSocketId).emit('message:receive', {
+                ...taggedMessage,
+                sender_name: socket.data.userName,
+              });
+            }
+          }
+        });
+      }
+
+      // Send back to sender
+      socket.emit('message:receive', {
+        ...taggedMessage,
+        sender_name: socket.data.userName,
+      });
+    });
+
+    // Handle read receipts
+    socket.on('message:read', (data) => {
+      const { messageIds, senderId } = data;
+      if (messageIds && messageIds.length > 0) {
+        dbHelpers.markMessagesAsRead(messageIds, userId);
+        // Notify the original sender that messages were read
+        const senderSocketId = onlineUsers.get(senderId);
+        if (senderSocketId) {
+          io.to(senderSocketId).emit('message:read:ack', {
+            readBy: userId,
+            readByName: socket.data.userName,
+            messageIds,
+          });
+        }
+      }
+    });
+
     // Handle disconnect
     socket.on('disconnect', () => {
       console.log(`User disconnected: ${userId}`);

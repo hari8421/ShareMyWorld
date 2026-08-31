@@ -30,6 +30,8 @@ export interface Message {
   created_at: string;
   sender_name?: string;
   sender_avatar?: string;
+  read_by?: string[];
+  delivery_status?: 'sent' | 'delivered' | 'read';
 }
 
 export interface Group {

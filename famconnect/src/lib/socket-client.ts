@@ -11,6 +11,8 @@ export function useSocket({ token }: UseSocketOptions) {
   const socketRef = useRef<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set());
+  const [typingUsers, setTypingUsers] = useState<Map<string, { userId: string; userName: string }>>(new Map());
+  const typingTimersRef = useRef<Map<string, NodeJS.Timeout>>(new Map());
 
   useEffect(() => {
     if (!token) return;
@@ -41,7 +43,45 @@ export function useSocket({ token }: UseSocketOptions) {
       });
     });
 
+    // Typing indicator listeners
+    socket.on('typing:start', (data: { userId: string; userName: string }) => {
+      setTypingUsers((prev) => {
+        const newMap = new Map(prev);
+        newMap.set(data.userId, { userId: data.userId, userName: data.userName });
+        return newMap;
+      });
+
+      // Auto-clear after 3 seconds
+      const existingTimer = typingTimersRef.current.get(data.userId);
+      if (existingTimer) clearTimeout(existingTimer);
+      const timer = setTimeout(() => {
+        setTypingUsers((prev) => {
+          const newMap = new Map(prev);
+          newMap.delete(data.userId);
+          return newMap;
+        });
+        typingTimersRef.current.delete(data.userId);
+      }, 3000);
+      typingTimersRef.current.set(data.userId, timer);
+    });
+
+    socket.on('typing:stop', (data: { userId: string }) => {
+      setTypingUsers((prev) => {
+        const newMap = new Map(prev);
+        newMap.delete(data.userId);
+        return newMap;
+      });
+      const timer = typingTimersRef.current.get(data.userId);
+      if (timer) {
+        clearTimeout(timer);
+        typingTimersRef.current.delete(data.userId);
+      }
+    });
+
     return () => {
+      // Clear all timers
+      typingTimersRef.current.forEach((timer) => clearTimeout(timer));
+      typingTimersRef.current.clear();
       socket.disconnect();
     };
   }, [token]);
@@ -64,12 +104,58 @@ export function useSocket({ token }: UseSocketOptions) {
     }
   }, []);
 
+  const emitTypingStart = useCallback((target: { receiverId?: string; groupId?: string }) => {
+    emit('typing:start', target);
+  }, [emit]);
+
+  const emitTypingStop = useCallback((target: { receiverId?: string; groupId?: string }) => {
+    emit('typing:stop', target);
+  }, [emit]);
+
+  const emitMessagesRead = useCallback((messageIds: string[], senderId: string) => {
+    emit('message:read', { messageIds, senderId });
+  }, [emit]);
+
+  // E2E encryption key exchange
+  const uploadPublicKey = useCallback((publicKey: JsonWebKey, fingerprint: string) => {
+    emit('keys:upload', { publicKey, fingerprint });
+  }, [emit]);
+
+  const requestPublicKey = useCallback((targetUserId: string) => {
+    emit('keys:request', { targetUserId });
+  }, [emit]);
+
+  const requestPublicKeysBatch = useCallback((userIds: string[]) => {
+    emit('keys:request:batch', { userIds });
+  }, [emit]);
+
+  const sendEncryptedMessage = useCallback((data: {
+    receiverId?: string;
+    groupId?: string;
+    encryptedContent: string;
+    encryptedKey: string;
+    type?: string;
+    fileUrl?: string;
+    fileName?: string;
+    fileSize?: number;
+  }) => {
+    emit('message:send:encrypted', data);
+  }, [emit]);
+
   return {
     socket: socketRef.current,
     isConnected,
     onlineUsers,
+    typingUsers,
     emit,
     on,
     off,
+    emitTypingStart,
+    emitTypingStop,
+    emitMessagesRead,
+    uploadPublicKey,
+    requestPublicKey,
+    requestPublicKeysBatch,
+    sendEncryptedMessage,
   };
 }
